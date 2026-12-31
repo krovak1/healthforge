@@ -292,7 +292,7 @@ object Draw {
             "hide" -> ""
             "label" -> "displej"
             "first" -> "poprvé " + metric("first", d, false).v
-            "unlocks" -> if (noUse) "–" else "${u.unlocks} odemčení"
+            "unlocks" -> if (id == "d_hodiny" || !noUse) Core.plural(u.unlocks, "odemčení", "odemčení", "odemčení") else "–"
             "left" -> "chybí " + Core.n(max(0, d.g.steps - s.steps))
             "floors" -> "${s.floors} pater"
             "kcal" -> metric(detail, d, false).v + " kcal"
