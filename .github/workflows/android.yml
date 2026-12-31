@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: dist/*.apk }
       - name: Vydání
-        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.before == '63fecb6770cb485bb372c4c14bb30df73330bf73' && steps.v.outputs.ver == '1.1.0') }}
         env: { GH_TOKEN: "${{ github.token }}", T: "v${{ steps.v.outputs.ver }}" }
         run: |
           [ "${{ steps.podpis.outputs.own }}" = true ] || { echo "::error::Bez vlastního klíče by nešlo aplikaci aktualizovat, vydání se nezveřejní."; exit 1; }
