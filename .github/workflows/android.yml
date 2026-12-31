@@ -39,10 +39,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: dist/*.apk }
       - name: Vydání
-        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.before == '531c97ba05828cbf8d8e6ba10c5da7c124fdd5a6' && steps.v.outputs.ver == '1.2.0') }}
+        if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
         env: { GH_TOKEN: "${{ github.token }}", T: "v${{ steps.v.outputs.ver }}" }
         run: |
           [ "${{ steps.podpis.outputs.own }}" = true ] || { echo "::error::Bez vlastního klíče by nešlo aplikaci aktualizovat, vydání se nezveřejní."; exit 1; }
           awk '/^## /{n++} n==1 && !/^## /' CHANGELOG.md > poznamky.md
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
-          gh release view "$T" >/dev/null 2>&1 && gh release upload "$T" dist/* --clobber || gh release create "$T" --target main --title "HealthForge ${{ steps.v.outputs.ver }}" --notes-file poznamky.md dist/*
+          gh release view "$T" >/dev/null 2>&1 && gh release upload "$T" dist/* --clobber || gh release create "$T" --target "$GITHUB_SHA" --title "HealthForge ${{ steps.v.outputs.ver }}" --notes-file poznamky.md dist/*
