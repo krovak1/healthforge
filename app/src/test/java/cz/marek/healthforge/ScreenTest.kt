@@ -40,6 +40,47 @@ class ScreenTest {
 
     private fun draw(k: Kind, bg: String, w: Float, h: Float, op: Int = 100, pal: Pal = PALETTES[0], s: Snap = sample(now), d: Digi = sampleDigi(now), z: Float = 2f) = BitmapPen(w, h, z).also { Widgets.paint(k.id, it, Widgets.look(bg, op, pal), WData(s, d, Goals(), now, if (bg == "barva") now + 20 * 60_000 else 0), pal) }.bitmap!!
 
+    @Test fun volbyWidgetu() {
+        val data = WData(sample(now), sampleDigi(now), Goals(), now)
+        val empty = WData(Snap(), Digi(allowed = false), Goals(), now)
+        val look = Widgets.look("tmavy", 100)
+        for (k in Draw.KINDS) {
+            val defaults = WidgetContent.defaults(k.id)
+            assertTrue(k.id, defaults.isNotEmpty())
+            assertEquals(defaults, WidgetContent.decode(k.id, ""))
+            assertEquals(defaults, WidgetContent.decode(k.id, "unknown"))
+            WidgetContent.slots(k.id).forEachIndexed { i, slot ->
+                assertTrue(slot.initial in slot.choices)
+                for (key in slot.choices) {
+                    assertTrue(key, key in WidgetContent.names)
+                    val selected = WidgetContent.choose(k.id, defaults, i, key)
+                    assertEquals(key, selected[i])
+                    assertEquals(selected, WidgetContent.decode(k.id, selected.joinToString(",")))
+                    for (d in listOf(data, empty)) {
+                        val pen = BitmapPen(k.w * 80f, k.h * 74f, .5f)
+                        Draw.paint(k.id, pen, look, d, selected)
+                        Draw.summary(k.id, d, selected)
+                        pen.bitmap?.recycle()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun nezavisleKopie() {
+        val original = WidgetContent.defaults("z_radek")
+        val swapped = WidgetContent.choose("z_radek", original, 0, "hr")
+        assertEquals(listOf("hr", "steps", "sleep", "water"), swapped)
+        assertEquals(original, WidgetContent.decode("z_radek", "hr,hr,sleep,water"))
+        WidgetPrefs.set(801, "tmavy", 80, swapped)
+        WidgetPrefs.set(802, "svetly", 100, original)
+        assertEquals(swapped, WidgetContent.decode("z_radek", WidgetPrefs.content(801)))
+        WidgetPrefs.forget(801)
+        assertEquals("", WidgetPrefs.content(801))
+        assertEquals(original.joinToString(","), WidgetPrefs.content(802))
+        WidgetPrefs.forget(802)
+    }
+
     @Test fun nahledy() { for (k in Draw.KINDS) save(draw(k, "tmavy", if (k.w == 4) 320f else 152f, if (k.h == 1) 68f else if (k.h == 2) 152f else if (k.h == 3) 236f else 320f), "nahledy/nahled_${k.id}") }
 
     @Test fun prehledy() {

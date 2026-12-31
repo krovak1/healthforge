@@ -122,11 +122,13 @@ object Draw {
         p.arc(x, y, r, 0f, 360f, w, argb(if (l.light) 40 else 60, if (l.bg == "barva") -1 else c))
         if (part > 0.004f) p.arc(x, y, r, -90f, 360f * min(1f, part), w, l.ink(c))
     }
-    fun rings(p: Pen, l: Look, d: WData, x: Float, y: Float, r: Float) {
-        val w = r * .17f; val q = d.s
-        ring(p, l, x, y, r - w / 2, w, q.steps / d.g.steps.toFloat(), STEPS)
-        ring(p, l, x, y, r - w * 1.8f, w, q.active / d.g.active.toFloat(), MOVE)
-        ring(p, l, x, y, r - w * 3.1f, w, q.stand / d.g.stand.toFloat(), STAND)
+    fun rings(p: Pen, l: Look, d: WData, x: Float, y: Float, r: Float, keys: List<String> = WidgetContent.defaults("z_kruhy")) {
+        val w = r * .17f
+        for (i in 0..2) {
+            val item = goal(keys[i], d)
+            val radius = when (i) { 0 -> r - w / 2; 1 -> r - w * 1.8f; else -> r - w * 3.1f }
+            ring(p, l, x, y, radius, w, item.part, item.q.c)
+        }
     }
     /** Hlavička: ikona, název a vpravo doplněk. */
     private fun head(p: Pen, l: Look, ic: String, c: Int, name: String, right: String = "", x: Float = 14f, y: Float = 12f, w: Float = p.w - 28, gap: Float = 0f) {
@@ -207,24 +209,111 @@ object Draw {
     private fun hourLabel(i: Int) = if (i % 6 == 0) "$i" else ""
 
     // ============================================================ widgety
-    fun paint(id: String, p: Pen, l: Look, d: WData) {
+    private class Goal(val q: Quad, val part: Float, val target: String, val short: String)
+    private fun goal(key: String, d: WData): Goal {
+        val s = d.s
+        val g = d.g
+        val q = metric(key, d, false)
+        return when (key) {
+            "steps" -> Goal(q, s.steps / g.steps.toFloat(), "z ${Core.n(g.steps)} kroků", "${q.v} kroků")
+            "active" -> Goal(q, s.active / g.active.toFloat(), "z ${g.active} min pohybu", q.v)
+            "stand" -> Goal(q, s.stand / g.stand.toFloat(), "z ${g.stand} aktivních hodin", "${s.stand} aktivních h")
+            "water" -> Goal(q, s.water / g.water.toFloat(), "z ${Core.d1(g.water / 1000.0)} l vody", q.v)
+            else -> Goal(q, (s.night(d.now)?.min ?: 0) / g.sleep.toFloat(), "z ${Core.hhmm(g.sleep)} h spánku", "${q.v} spánku")
+        }
+    }
+
+    private fun metric(key: String, d: WData, tile: Boolean): Quad {
+        val s = d.s
+        val u = d.d
+        val missing = "–"
+        return when (key) {
+            "steps" -> Quad(I_WALK, STEPS, Core.n(s.steps), "kroků")
+            "active" -> Quad(I_BOLT, MOVE, "${s.active} min", "pohyb")
+            "stand" -> Quad(I_CLOCK, STAND, "${s.stand} h", "aktivní hodiny")
+            "water" -> Quad(I_DROP, WATER, Core.d1(s.water / 1000.0) + " l", "voda")
+            "sleep" -> Quad(I_MOON, SLEEP, s.night(d.now)?.let { Core.hhmm(it.min) + if (tile) " h" else "" } ?: missing, "spánek")
+            "hr" -> Quad(I_HEART, HEART, s.hr?.let { it.v.toInt().toString() + if (tile) " /min" else "" } ?: missing,
+                if (tile && s.hr != null) "tep " + Core.ago(s.hr.t, d.now) else "tep")
+            "ox" -> Quad(I_DROP, OX, s.ox?.let { "${Math.round(it.v)} %" } ?: missing, "kyslík")
+            "weight" -> Quad(I_SCALE, WEIGHT, s.weight?.let { Core.d1(it.v) + " kg" } ?: missing, "váha")
+            "kcal" -> Quad(I_FIRE, MOVE, (if (s.kcalEst) "≈ " else "") + s.kcal, "kcal pohybem")
+            "km" -> Quad(I_WALK, STEPS, (if (s.mEst) "≈ " else "") + Core.d1(s.m / 1000) + " km", "vzdálenost")
+            "floors" -> Quad(I_BOLT, STAND, s.floors.toString(), "patra")
+            "rest" -> Quad(I_HEART, HEART, s.rest.takeIf { it > 0 }?.toString() ?: missing, "klidový tep")
+            "hrv" -> Quad(I_HEART, HEART, s.hrv?.let { "${Math.round(it.v)} ms" } ?: missing, "HRV")
+            "bp" -> Quad(I_HEART, HEART, s.bp?.let { "${it.v.toInt()}/${it.v2.toInt()}" } ?: missing, "tlak")
+            "temp" -> Quad(I_FIRE, MOVE, s.temp?.let { Core.d1(it.v) + " °C" } ?: missing, "teplota")
+            "bmi" -> Quad(I_SCALE, WEIGHT, s.bmi?.let { Core.d1(it) } ?: missing, "BMI")
+            "screen" -> Quad(I_PHONE, SCREEN, if (!u.allowed) missing else Core.hhmm(u.min) + if (tile) " h" else "", "u displeje")
+            "unlocks" -> Quad(I_LOCK, UNLOCK, if (!u.allowed) missing else u.unlocks.toString() + if (tile) "×" else "", "odemčení")
+            "first" -> Quad(I_LOCK, UNLOCK, if (u.allowed && u.first > 0) Core.clock(u.first) else missing, "poprvé")
+            "score" -> Quad(I_MOON, SLEEP, s.night(d.now)?.let { Core.sleepScore(it, d.g.sleep).toString() } ?: missing, "skóre spánku")
+            "app" -> {
+                val app = u.apps.firstOrNull()?.takeIf { u.allowed }
+                Quad(I_CLOCK, MOVE, app?.let { Core.hhmm(it.min) } ?: missing, app?.name ?: "aplikace")
+            }
+            else -> error("Neznámý údaj $key")
+        }
+    }
+
+    private fun cells(id: String, d: WData, fields: List<String>): List<Quad> {
+        val tile = id == "m_zdravi" || id == "o_vse"
+        val keys = if (tile) fields.drop(3) else fields
+        val auto = id == "d_radek" && fields == WidgetContent.defaults(id) && d.d.apps.isEmpty()
+        return (if (auto) keys.dropLast(1) else keys).map { metric(it, d, tile) }
+    }
+
+    fun summary(id: String, d: WData, fields: List<String>): String? {
+        val keys = when (id) {
+            "z_radek", "d_radek", "m_zdravi", "o_vse", "z_kruhy", "z_prehled", "z_mini" -> fields
+            "n_navyky" -> return habits(d, fields).joinToString { it.name + if (it.ok) " splněno" else " nesplněno" }
+            "c_cviceni" -> return d.s.workouts.firstOrNull()?.let { Core.sport(it.type).name } ?: "Bez cvičení"
+            "d_odemceni" -> listOf("unlocks")
+            "d_hodiny", "d_cas", "d_tyden", "d_aplikace" -> listOf("screen")
+            else -> return null
+        }
+        return keys.joinToString { key -> metric(key, d, true).let { "${it.n} ${it.v}" } }
+    }
+
+    private fun habits(d: WData, fields: List<String>): List<Core.Habit> {
+        val options = Core.habits(d.s, d.d, d.g, d.now) + Core.Habit("stand", "Hodiny", d.s.stand / d.g.stand.toFloat())
+        return fields.map { key -> options.first { it.id == key } }
+    }
+
+    fun paint(id: String, p: Pen, l: Look, d: WData, fields: List<String> = WidgetContent.defaults(id)) {
+        val detail = fields.first()
+
         val s = d.s; val u = d.d; val w = p.w; val h = p.h; val x = 14f; val iw = w - 28
         val today = Core.day(d.now); val night = s.night(d.now)
         val foot = h - 13
         val noUse = !u.allowed
+        fun extra() = when (detail) {
+            "hide" -> ""
+            "label" -> "displej"
+            "first" -> "poprvé " + metric("first", d, false).v
+            "unlocks" -> if (noUse) "–" else "${u.unlocks} odemčení"
+            "left" -> "chybí " + Core.n(max(0, d.g.steps - s.steps))
+            "floors" -> "${s.floors} pater"
+            "kcal" -> metric(detail, d, false).v + " kcal"
+            else -> metric(detail, d, false).v
+        }
         when (id) {
             "z_kruhy" -> {
                 val r = min(w, h - 22) / 2 - 9
-                rings(p, l, d, w / 2, 8 + r, r)
-                p.icon(I_WALK, w / 2 - r * .19f, 8 + r - r * .19f, r * .38f, l.ink(STEPS))
-                p.t(l, Core.n(s.steps), w / 2, h - 10, min(17f, h * .12f), align = 1)
+                val first = metric(detail, d, false)
+                rings(p, l, d, w / 2, 8 + r, r, fields)
+                p.icon(first.ic, w / 2 - r * .19f, 8 + r - r * .19f, r * .38f, l.ink(first.c))
+                p.t(l, first.v, w / 2, h - 10, min(17f, h * .12f), align = 1)
             }
             "z_prehled" -> {
                 val r = min(h - 24, w * .42f) / 2; val rx = 13 + r
-                rings(p, l, d, rx, h / 2, r)
-                p.icon(I_WALK, rx - r * .19f, h / 2 - r * .19f, r * .38f, l.ink(STEPS))
+                val first = metric(detail, d, false)
+                rings(p, l, d, rx, h / 2, r, fields)
+                p.icon(first.ic, rx - r * .19f, h / 2 - r * .19f, r * .38f, l.ink(first.c))
                 val a = rx + r + 15; val rw = w - a - 12; val rh = (h - 20) / 3
-                listOf(Triple(STEPS, Core.n(s.steps), "z ${Core.n(d.g.steps)} kroků"), Triple(MOVE, "${s.active} min", "z ${d.g.active} min pohybu"), Triple(STAND, "${s.stand} h", "z ${d.g.stand} aktivních hodin")).forEachIndexed { i, (c, v, n) ->
+                fields.map { goal(it, d) }.forEachIndexed { i, item ->
+                    val c = item.q.c; val v = item.q.v; val n = item.target
                     val y = 10 + i * rh; val z = min(20f, rh * .5f)
                     p.t(l, v, a, y + rh / 2 + 1, z, c = l.ink(c)); p.t(l, cut(p, n, rw - (if (i == 0) REF - 14 else 0f), min(12f, rh * .32f)), a, y + rh / 2 + min(12f, rh * .32f) + 3, min(12f, rh * .32f), true)
                 }
@@ -239,11 +328,11 @@ object Draw {
                 val v = if (!scr) Core.n(s.steps) else if (noUse) "–" else Core.hhmm(u.min)
                 p.t(l, v, w / 2, cy + r * .22f, fit(p, v, r * 1.6f, r * .5f), align = 1)
                 p.t(l, if (scr) "cíl ${Core.hhmm(d.g.screen)}" else "z ${Core.n(d.g.steps)}", w / 2, cy + r * .5f, 12f, true, align = 1)
-                p.t(l, if (scr) "displej" else (if (s.mEst) "≈ " else "") + "${Core.d1(s.m / 1000)} km", w / 2, cy + r * .92f, 12f, true, align = 1)
+                p.t(l, extra(), w / 2, cy + r * .92f, 12f, true, align = 1)
             }
             "z_graf", "d_hodiny" -> {
                 val scr = id == "d_hodiny"; val v = if (scr) u.hours else s.hours; val hr = Core.hour(d.now)
-                head(p, l, if (scr) I_PHONE else I_WALK, if (scr) SCREEN else STEPS, if (scr) "Dnes u displeje" else "Kroky dnes", if (scr) Core.plural(u.unlocks, "odemčení", "odemčení", "odemčení") else (if (s.mEst) "≈ " else "") + "${Core.d1(s.m / 1000)} km", gap = REF)
+                head(p, l, if (scr) I_PHONE else I_WALK, if (scr) SCREEN else STEPS, if (scr) "Dnes u displeje" else "Kroky dnes", extra(), gap = REF)
                 big(p, l, if (scr) (if (noUse) "–" else Core.hm(u.min)) else Core.n(s.steps), if (scr) "" else "kroků", x, 54f, 25f, iw)
                 if (noUse && scr) none(p, l, "Povolte v aplikaci přístup k údajům o používání.", x, 78f, iw) else bars(p, l, v.map { it.toFloat() }, x, 63f, iw, h - 63 - 9, if (scr) SCREEN else STEPS, { it == hr }, 0f, ::hourLabel)
             }
@@ -252,37 +341,52 @@ object Draw {
                 val c = when (id) { "z_tyden" -> STEPS; "d_tyden" -> SCREEN; else -> SLEEP }
                 val goal = when (id) { "z_tyden" -> d.g.steps; "d_tyden" -> d.g.screen; else -> d.g.sleep }
                 val a = avg(if (id == "s_tyden") v else v.dropLast(1).ifEmpty { v })
-                head(p, l, when (id) { "z_tyden" -> I_WALK; "d_tyden" -> I_PHONE; else -> I_MOON }, c, when (id) { "z_tyden" -> "Kroky za týden"; "d_tyden" -> "Displej za týden"; else -> "Spánek za týden" }, if (a == 0) "" else "ø " + if (id == "z_tyden") Core.n(a) else Core.hhmm(a), gap = REF)
+                head(p, l, when (id) { "z_tyden" -> I_WALK; "d_tyden" -> I_PHONE; else -> I_MOON }, c, when (id) { "z_tyden" -> "Kroky za týden"; "d_tyden" -> "Displej za týden"; else -> "Spánek za týden" }, when (detail) {
+                    "hide" -> ""
+                    "today" -> "dnes " + if (id == "z_tyden") Core.n(v.last().v.toInt()) else Core.hhmm(v.last().v.toInt())
+                    "max" -> v.maxOf { it.v.toInt() }.let { "max " + if (id == "z_tyden") Core.n(it) else Core.hhmm(it) }
+                    else -> if (a == 0) "" else "ø " + if (id == "z_tyden") Core.n(a) else Core.hhmm(a)
+                }, gap = REF)
                 val top = 40f; val wide = h > 120
                 if (wide) v.forEachIndexed { i, q -> if (q.v > 0) p.t(l, if (id == "z_tyden") (if (q.v >= 1000) Core.d1(q.v / 1000) + "k" else "${q.v.toInt()}") else Core.hhmm(q.v.toInt()), x + (i + .5f) * iw / 7, top + 9, 11f, true, align = 1) }
                 bars(p, l, v.map { it.v.toFloat() }, x, top + if (wide) 14 else 0, iw, h - top - (if (wide) 14 else 0) - 9, c, { if (id == "d_tyden") v[it].v > 0 && v[it].v <= goal else v[it].v >= goal }, goal.toFloat()) { Core.dayShort(v[it].d) }
             }
             "z_radek", "d_radek" -> {
-                val c = if (id == "z_radek") listOf(Quad(I_WALK, STEPS, Core.n(s.steps), "kroků"), Quad(I_HEART, HEART, s.hr?.let { "${it.v.toInt()}" } ?: "–", "tep"), Quad(I_MOON, SLEEP, night?.let { Core.hhmm(it.min) } ?: "–", "spánek"), Quad(I_DROP, WATER, "${Core.d1(s.water / 1000.0)} l", "voda"))
-                else listOf(Quad(I_PHONE, SCREEN, if (noUse) "–" else Core.hhmm(u.min), "u displeje"), Quad(I_LOCK, UNLOCK, if (noUse) "–" else "${u.unlocks}", "odemčení")) + u.apps.take(1).map { Quad(I_CLOCK, MOVE, Core.hhmm(it.min), it.name) }
+                val c = cells(id, d, fields)
                 val cw = (w - 16) / c.size
                 c.forEachIndexed { i, q -> cell(p, l, q.ic, q.c, q.v, q.n, 8 + i * cw, 0f, cw, h, false); if (i > 0) p.line(8 + i * cw, h * .28f, 8 + i * cw, h * .72f, 1f, l.hair) }
             }
             "z_mini" -> {
-                val v = Core.n(s.steps); val z = fit(p, v, w - 56, min(24f, h * .42f)); val a = (w - 30 - p.measure(v, z, true)) / 2
-                p.icon(I_WALK, a, h / 2 - 15, 24f, l.ink(STEPS)); p.t(l, v, a + 30, h / 2 + z * .28f, z)
-                val part = min(1f, s.steps / d.g.steps.toFloat()); p.rect(18f, h - 11, w - 36, 4f, 2f, Fill(l.hair)); if (part > 0) p.rect(18f, h - 11, max(4f, (w - 36) * part), 4f, 2f, Fill(l.ink(STEPS)))
+                val item = goal(detail, d); val v = item.q.v; val z = fit(p, v, w - 56, min(24f, h * .42f)); val a = (w - 30 - p.measure(v, z, true)) / 2
+                p.icon(item.q.ic, a, h / 2 - 15, 24f, l.ink(item.q.c)); p.t(l, v, a + 30, h / 2 + z * .28f, z)
+                val part = min(1f, item.part); p.rect(18f, h - 11, w - 36, 4f, 2f, Fill(l.hair)); if (part > 0) p.rect(18f, h - 11, max(4f, (w - 36) * part), 4f, 2f, Fill(l.ink(item.q.c)))
             }
             "t_tep", "k_kyslik" -> {
                 val ox = id == "k_kyslik"; val c = if (ox) OX else HEART; val v = if (ox) s.ox else s.hr
                 head(p, l, if (ox) I_DROP else I_HEART, c, if (ox) "Kyslík" else "Tep")
                 if (v == null) none(p, l, if (Health.connectedNow) "Zatím žádné měření" else "Propojte Health Connect", x, 58f, iw) else {
                     big(p, l, "${Math.round(v.v)}", if (ox) "%" else "/min", x, 72f, 36f, iw)
-                    p.t(l, Core.ago(v.t, d.now), x, 90f, 12f, true)
                     val l1 = if (ox) s.oxs.filter { it.t > d.now - 2 * Core.DAY } else s.hrDay
-                    if (h > 128 && l1.size > 2) curve(p, l, l1, l1.first().t, l1.last().t, x, 98f, iw, h - 98 - (if (s.rest > 0 && !ox) 28 else 14), c, if (ox) Long.MAX_VALUE else 40 * 60_000L)
-                    if (!ox && s.rest > 0 && h >= 116) p.t(l, "klidový ${s.rest}", x, foot, 12f, true)
+                    val showRest = !ox && s.rest > 0 && fields[1] == "rest"
+                    val note = when (detail) {
+                        "hide" -> ""
+                        "range" -> if (l1.isEmpty()) "–" else "${l1.minOf { it.v.toInt() }}–${l1.maxOf { it.v.toInt() }}" + if (ox) " %" else " /min"
+                        else -> Core.ago(v.t, d.now)
+                    }
+                    p.t(l, note, x, 90f, 12f, true)
+                    if (h > 128 && l1.size > 2) curve(p, l, l1, l1.first().t, l1.last().t, x, 98f, iw, h - 98 - (if (showRest) 28 else 14), c, if (ox) Long.MAX_VALUE else 40 * 60_000L)
+                    if (showRest && h >= 116) p.t(l, "klidový ${s.rest}", x, foot, 12f, true)
                 }
             }
             "t_graf" -> {
-                head(p, l, I_HEART, HEART, "Tep dnes", if (s.hrMax > 0) "${s.hrMin}–${s.hrMax}" else "", gap = REF)
+                head(p, l, I_HEART, HEART, "Tep dnes", when {
+                    detail == "hide" -> ""
+                    detail == "avg" -> if (s.hrDay.isEmpty()) "–" else "ø " + s.hrDay.map { it.v }.average().toInt()
+                    s.hrMax > 0 -> "${s.hrMin}–${s.hrMax}"
+                    else -> ""
+                }, gap = REF)
                 if (s.hr == null) none(p, l, if (Health.connectedNow) "Zatím žádné měření. Tep dodají hodinky přes Health Connect." else "Propojte v aplikaci Health Connect.", x, 56f, iw) else {
-                    big(p, l, "${s.hr.v.toInt()}", "/min · " + Core.ago(s.hr.t, d.now) + if (s.rest > 0) " · klidový ${s.rest}" else "", x, 54f, 25f, iw)
+                    big(p, l, "${s.hr.v.toInt()}", "/min · " + Core.ago(s.hr.t, d.now) + if (fields[1] == "rest" && s.rest > 0) " · klidový ${s.rest}" else "", x, 54f, 25f, iw)
                     val a = Core.startOf(d.now)
                     curve(p, l, s.hrDay, a, a + Core.DAY, x, 64f, iw, h - 64 - 25, HEART, 40 * 60_000L)
                     for (i in 0..18 step 6) p.t(l, "$i", x + iw * i / 24, h - 10, 11f, true)
@@ -290,11 +394,17 @@ object Draw {
             }
             "s_spanek", "s_faze" -> {
                 val wide = id == "s_faze"
-                head(p, l, I_MOON, SLEEP, if (night?.est == true) "Spánek (odhad)" else "Spánek", night?.let { "${Core.clock(it.from)}–${Core.clock(it.to)}" } ?: "", gap = if (wide) REF else 0f)
+                head(p, l, I_MOON, SLEEP, if (night?.est == true) "Spánek (odhad)" else "Spánek", if (fields[1] == "hide") "" else night?.let { "${Core.clock(it.from)}–${Core.clock(it.to)}" } ?: "", gap = if (wide) REF else 0f)
                 if (night == null) none(p, l, "Poslední noc zatím nemám.", x, 58f, iw) else {
                     val sc = Core.sleepScore(night, d.g.sleep)
+                    val note = when (detail) {
+                        "percent" -> "${night.min * 100 / d.g.sleep} % cíle"
+                        "left" -> "chybí " + Core.hhmm(max(0, d.g.sleep - night.min))
+                        "hide" -> ""
+                        else -> "$sc · ${Core.scoreText(sc)}"
+                    }
                     if (wide) {
-                        big(p, l, Core.hm(night.min), "", x, 54f, 24f, iw * .55f); p.t(l, "$sc · ${Core.scoreText(sc)}", x + iw, 53f, 14f, align = 2, c = l.ink(SLEEP))
+                        big(p, l, Core.hm(night.min), "", x, 54f, 24f, iw * .55f); p.t(l, note, x + iw, 53f, 14f, align = 2, c = l.ink(SLEEP))
                         if (night.segs.isEmpty()) { p.rect(x, 68f, iw, 14f, 7f, Fill(l.hair)); p.rect(x, 68f, iw * min(1f, night.min / d.g.sleep.toFloat()), 14f, 7f, Fill(l.ink(SLEEP))); if (h > 105) none(p, l, if (night.est) "Odhad podle zhasnutého displeje." else "Bez podrobných fází.", x, 102f, iw) }
                         else { phases(p, l, night, x, 64f, iw, h - 64 - 28); val tx = (3 downTo 0).map { "${PHASES[it]} ${Core.hhmm(night.part(it))}" }
                             // popisky dostanou místo podle délky, aby se žádný nezkrátil
@@ -302,9 +412,9 @@ object Draw {
                             tx.forEachIndexed { k, t -> p.circle(a + 4, h - 15, 3.5f, Fill(PHASE[3 - k])); p.t(l, t, a + 11, h - 11, 11f * z, true); a += 11 + p.measure(t, 11f) * z + space } }
                     } else {
                         big(p, l, Core.hhmm(night.min), "h", x, 72f, 34f, iw)
-                        p.t(l, "$sc · ${Core.scoreText(sc)}", x, 91f, 13f, c = l.ink(SLEEP))
+                        p.t(l, note, x, 91f, 13f, c = l.ink(SLEEP))
                         val by = h - 32; if (by > 98) { p.rect(x, by, iw, 6f, 3f, Fill(l.hair)); p.rect(x, by, iw * min(1f, night.min / d.g.sleep.toFloat()), 6f, 3f, Fill(l.ink(SLEEP))) }
-                        p.t(l, "${Core.clock(night.from)}–${Core.clock(night.to)}", x, foot, 12f, true)
+                        if (fields[1] != "hide") p.t(l, "${Core.clock(night.from)}–${Core.clock(night.to)}", x, foot, 12f, true)
                     }
                 }
             }
@@ -314,14 +424,24 @@ object Draw {
                 if (v == null) none(p, l, "Zapište váhu v aplikaci", x, 58f, iw) else {
                     big(p, l, Core.d1(v.v), "kg", x, 72f, 32f, iw)
                     val l1 = s.weights.filter { it.t > d.now - 90 * Core.DAY }; val diff = if (l1.size > 1) v.v - l1.first().v else 0.0
-                    p.t(l, if (l1.size > 1) (if (diff > 0) "+" else if (diff < 0) "−" else "±") + Core.d1(kotlin.math.abs(diff)) + " kg za ${max(1, (v.t - l1.first().t) / Core.DAY)} dní" else Core.ago(v.t, d.now), x, 90f, 12f, true)
+                    p.t(l, when (detail) {
+                        "bmi" -> "BMI " + metric("bmi", d, false).v
+                        "ago" -> Core.ago(v.t, d.now)
+                        "hide" -> ""
+                        else -> if (l1.size > 1) (if (diff > 0) "+" else if (diff < 0) "−" else "±") + Core.d1(kotlin.math.abs(diff)) + " kg za ${max(1, (v.t - l1.first().t) / Core.DAY)} dní" else Core.ago(v.t, d.now)
+                    }, x, 90f, 12f, true)
                     if (h > 124 && l1.size > 1) curve(p, l, l1, l1.first().t, l1.last().t, x + 2, 100f, iw - 6, h - 100 - 16, WEIGHT)
                 }
             }
             "p_voda" -> {
                 head(p, l, I_DROP, WATER, "Voda")
                 big(p, l, Core.d1(s.water / 1000.0), "l", x, 70f, 34f, iw)
-                p.t(l, "z ${Core.d1(d.g.water / 1000.0)} l", x, 88f, 12f, true)
+                p.t(l, when (detail) {
+                    "percent" -> "${s.water * 100 / d.g.water} % cíle"
+                    "left" -> "chybí ${max(0, d.g.water - s.water)} ml"
+                    "hide" -> ""
+                    else -> "z ${Core.d1(d.g.water / 1000.0)} l"
+                }, x, 88f, 12f, true)
                 val part = min(1f, s.water / d.g.water.toFloat()); val bw = w - 28 - 50
                 if (h >= 124) p.rect(x, h - 31, bw, 9f, 4.5f, Fill(l.hair)); if (part > 0 && h >= 124) p.rect(x, h - 31, max(9f, bw * part), 9f, 4.5f, Fill(l.ink(WATER)))
             }
@@ -330,13 +450,22 @@ object Draw {
                 head(p, l, I_BOLT, MOVE, "Cvičení", if (wk.isEmpty()) "" else "7 dní: " + Core.hm((wk.sumOf { it.moving } / 60_000).toInt()), gap = REF)
                 if (a == null) none(p, l, "Zatím žádné cvičení. Začněte tlačítkem.", x, 58f, iw - 50) else {
                     p.t(l, Core.sport(a.type).name, x, 56f, 19f); p.t(l, Core.ago(a.to, d.now), x + p.measure(Core.sport(a.type).name, 19f, true) + 8, 56f, 12f, true)
-                    val c = listOfNotNull(Core.timer(a.moving) to "čas", if (a.m > 50) Core.km(a.m) to "km" else null, if (a.m > 50 && a.type != "bike") Core.pace(a.m, a.moving) to "min/km" else null, if (a.kcal > 0) "${a.kcal}" to "kcal" else null)
+                    val c = fields.mapNotNull { key ->
+                        when {
+                            key == "duration" -> Core.timer(a.moving) to "čas"
+                            key == "km" && a.m > 50 -> Core.km(a.m) to "km"
+                            key == "pace" && a.m > 50 && a.type != "bike" -> Core.pace(a.m, a.moving) to "min/km"
+                            key == "kcal" && a.kcal > 0 -> "${a.kcal}" to "kcal"
+                            key == "up" && a.up > 0 -> "${a.up} m" to "stoupání"
+                            else -> null
+                        }
+                    }
                     val cw = (iw - 56) / max(3, min(4, c.size)); val y = 60 + (h - 60) / 2
                     c.take(4).forEachIndexed { i, (v, n) -> p.t(l, v, x + i * cw, y, fit(p, v, cw - 6, 17f)); p.t(l, n, x + i * cw, y + 15, 11.5f, true) }
                 }
             }
             "n_navyky" -> {
-                val hs = Core.habits(s, u, d.g, d.now); val st = Core.streak(s.days, today) { it >= d.g.steps }
+                val hs = habits(d, fields); val st = if ("steps" in fields) Core.streak(s.days, today) { it >= d.g.steps } else 0
                 head(p, l, I_CHECK, STEPS, "Návyky ${hs.count { it.ok }} z ${hs.size}", if (st > 1) "série " + Core.plural(st, "den", "dny", "dní") else "", gap = REF)
                 val cw = iw / hs.size; val r = min(cw / 2 - 5, (h - 74) / 2); val cy = 42 + r + 2
                 hs.forEachIndexed { i, q -> val cx = x + (i + .5f) * cw; val (ic, c) = HABIT.getValue(q.id)
@@ -345,23 +474,28 @@ object Draw {
             "m_zdravi", "o_vse" -> {
                 val all = id == "m_zdravi"
                 val r = if (all) min(62f, (h - 40) * .22f) else min(50f, (h - 24) * .27f); val rx = x + r
-                rings(p, l, d, rx, 14 + r, r); p.icon(I_WALK, rx - r * .19f, 14 + r - r * .19f, r * .38f, l.ink(STEPS))
+                val first = metric(detail, d, false)
+                rings(p, l, d, rx, 14 + r, r, fields); p.icon(first.ic, rx - r * .19f, 14 + r - r * .19f, r * .38f, l.ink(first.c))
                 val a = rx + r + 16; val z = r * .52f
-                p.t(l, Core.n(s.steps), a, 14 + r * .72f, z); p.t(l, "z ${Core.n(d.g.steps)} kroků", a, 14 + r * .72f + 16, 12f, true)
-                p.t(l, cut(p, "${s.active} min · ${s.stand} aktivních h", w - a - 10, 12f), a, 14 + r * .72f + 34, 12f, true)
-                val hr = Quad(I_HEART, HEART, s.hr?.let { "${it.v.toInt()} /min" } ?: "–", s.hr?.let { "tep " + Core.ago(it.t, d.now) } ?: "tep"); val sl = Quad(I_MOON, SLEEP, night?.let { Core.hhmm(it.min) + " h" } ?: "–", "spánek")
-                val c = if (all) listOf(hr, Quad(I_DROP, OX, s.ox?.let { "${Math.round(it.v)} %" } ?: "–", "kyslík"), sl, Quad(I_SCALE, WEIGHT, s.weight?.let { Core.d1(it.v) + " kg" } ?: "–", "váha"), Quad(I_DROP, WATER, Core.d1(s.water / 1000.0) + " l", "voda"), Quad(I_FIRE, MOVE, (if (s.kcalEst) "≈ " else "") + "${s.kcal}", "kcal pohybem"))
-                else listOf(hr, sl, Quad(I_PHONE, SCREEN, if (noUse) "–" else Core.hhmm(u.min) + " h", "u displeje"), Quad(I_LOCK, UNLOCK, if (noUse) "–" else "${u.unlocks}×", "odemčení"))
+                val main = goal(detail, d)
+                val available = w - a - 10
+                p.t(l, first.v, a, 14 + r * .72f, if (detail == "steps") z else fit(p, first.v, available - REF, z))
+                p.t(l, main.target, a, 14 + r * .72f + 16, 12f, true)
+                val rest = fields.slice(1..2).joinToString(" · ") { goal(it, d).short }
+                p.t(l, cut(p, rest, available, 12f), a, 14 + r * .72f + 34, 12f, true)
+                val c = cells(id, d, fields)
                 val top = 14 + 2 * r + 12; val rows = c.size / 2; val rh = (h - top - 12 - (rows - 1) * 7) / rows; val cw = (iw - 7) / 2
                 c.forEachIndexed { i, q -> cell(p, l, q.ic, q.c, q.v, q.n, x + i % 2 * (cw + 7), top + i / 2 * (rh + 7), cw, rh, true) }
             }
             "d_aplikace" -> {
                 head(p, l, I_PHONE, SCREEN, if (noUse) "Aplikace" else "Dnes " + Core.hm(u.min), Core.plural(u.unlocks, "odemčení", "odemčení", "odemčení").takeIf { !noUse } ?: "", gap = REF)
                 if (noUse || u.apps.isEmpty()) none(p, l, if (noUse) "Povolte v aplikaci přístup k údajům o používání." else "Dnes zatím nic.", x, 58f, iw) else {
-                    val n = max(1, min(u.apps.size, ((h - 48) / 27).toInt())); val rh = min(38f, (h - 48) / n); val top = max(1, u.apps[0].min)
-                    u.apps.take(n).forEachIndexed { i, a -> val y = 40 + i * rh; val t = Core.hm(a.min); val tw = p.measure(t, 12.5f, true)
+                    val opens = detail == "opens"
+                    val apps = if (opens) u.apps.sortedByDescending { it.opens } else u.apps
+                    val n = max(1, min(apps.size, ((h - 48) / 27).toInt())); val rh = min(38f, (h - 48) / n); val top = max(1, if (opens) apps[0].opens else apps[0].min)
+                    apps.take(n).forEachIndexed { i, a -> val y = 40 + i * rh; val t = if (opens) "${a.opens}×" else Core.hm(a.min); val tw = p.measure(t, 12.5f, true)
                         p.t(l, cut(p, a.name, iw - tw - 10, 13f), x, y + 12, 13f, bold = false); p.t(l, t, x + iw, y + 12, 12.5f, align = 2)
-                        p.rect(x, y + 17, iw, 5f, 2.5f, Fill(l.hair)); p.rect(x, y + 17, max(5f, iw * a.min / top), 5f, 2.5f, Fill(l.ink(APPC[i % APPC.size]))) }
+                        p.rect(x, y + 17, iw, 5f, 2.5f, Fill(l.hair)); p.rect(x, y + 17, max(5f, iw * (if (opens) a.opens else a.min) / top), 5f, 2.5f, Fill(l.ink(APPC[i % APPC.size]))) }
                 }
             }
             "d_odemceni" -> {
@@ -369,7 +503,12 @@ object Draw {
                 if (noUse) none(p, l, "Povolte přístup k používání", x, 58f, iw) else {
                     big(p, l, "${u.unlocks}", "×", x, 72f, 36f, iw)
                     val y = u.unlockDays.lastOrNull { it.d < today }
-                    p.t(l, if (y != null) "včera ${y.v.toInt()}×" else "cíl do ${d.g.unlocks}×", x, 90f, 12f, true)
+                    p.t(l, when {
+                        detail == "hide" -> ""
+                        detail == "screen" -> "displej " + Core.hhmm(u.min)
+                        detail == "auto" && y != null -> "včera ${y.v.toInt()}×"
+                        else -> "cíl do ${d.g.unlocks}×"
+                    }, x, 90f, 12f, true)
                     val part = min(1f, u.unlocks / d.g.unlocks.toFloat()); p.rect(x, h - 32, iw, 6f, 3f, Fill(l.hair)); if (part > 0) p.rect(x, h - 32, max(6f, iw * part), 6f, 3f, Fill(l.ink(if (u.unlocks > d.g.unlocks) HEART else UNLOCK)))
                     if (u.first > 0) p.t(l, "poprvé ${Core.clock(u.first)}", x, foot, 12f, true)
                 }
@@ -378,11 +517,15 @@ object Draw {
                 val on = d.focus > d.now
                 head(p, l, I_FOCUS, if (on) STEPS else SCREEN, "Soustředění")
                 p.t(l, if (on) "Zapnuto" else "Vypnuto", x, 64f, 22f, c = if (on) l.ink(STEPS) else l.text)
-                p.t(l, if (on) "do ${Core.clock(d.focus)}" else "na ${Focus.minutes} min", x, 82f, 12f, true)
+                p.t(l, when (detail) {
+                    "clock" -> "obnoveno " + Core.clock(d.now)
+                    "hide" -> ""
+                    else -> if (on) "do ${Core.clock(d.focus)}" else "na ${Focus.minutes} min"
+                }, x, 82f, 12f, true)
             }
         }
     }
     private class Quad(val ic: String, val c: Int, val v: String, val n: String)
-    val HABIT = mapOf("steps" to (I_WALK to STEPS), "active" to (I_BOLT to MOVE), "water" to (I_DROP to WATER), "sleep" to (I_MOON to SLEEP), "screen" to (I_PHONE to SCREEN))
+    val HABIT = mapOf("stand" to (I_CLOCK to STAND), "steps" to (I_WALK to STEPS), "active" to (I_BOLT to MOVE), "water" to (I_DROP to WATER), "sleep" to (I_MOON to SLEEP), "screen" to (I_PHONE to SCREEN))
     val APPC = listOf(SCREEN, UNLOCK, MOVE, STAND, STEPS, SLEEP, HEART)
 }

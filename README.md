@@ -16,6 +16,10 @@ Zdraví a digitální rovnováha pro Android 8 a novější, 26 widgetů a propo
 
 Pět podkladů, nastavitelné krytí, všechny jdou roztáhnout. Voda má tlačítko na přidání sklenice, Soustředění na zapnutí. Údaje na obrázcích jsou smyšlené.
 
+V aplikaci otevřete **Widgety → Na ploše → Upravit** nebo podržte widget na ploše a zvolte úpravy. V části **Zobrazené údaje** vyberte obsah a klepněte na **Uložit**. Každá kopie má vlastní nastavení. Tlačítko **Obnovit výchozí údaje** ponechá podklad a krytí beze změny.
+
+U řádků a dlaždic vybíráte jednotlivá pole, u kruhů cíle od vnějšího po vnitřní. U specializovaných widgetů můžete například zvolit týdenní maximum místo průměru nebo zbývající množství vody místo cíle. Dostupnost údajů závisí na měření a oprávněních.
+
 ## Odkud jsou údaje
 
 - **Health Connect** čte, co do něj zapisují hodinky a ostatní aplikace, a dostává zpátky vodu, váhu, tlak, tep a cvičení z HealthForge.

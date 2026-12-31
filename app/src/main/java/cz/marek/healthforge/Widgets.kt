@@ -48,7 +48,11 @@ fun App.Companion.later(r: android.content.BroadcastReceiver, name: String, f: s
 object WidgetPrefs {
     fun bg(w: Int) = Opt.str("w${w}_bg").ifEmpty { Opt.str("widget:bg", "tmavy") }
     fun opacity(w: Int) = Opt.int("w${w}_kryti", Opt.int("widget:kryti", 100))
-    fun set(w: Int, bg: String, op: Int) { Opt.put("w${w}_bg", bg); Opt.put("w${w}_kryti", op) }
+    fun content(w: Int) = Opt.str("w${w}_content")
+    fun set(w: Int, bg: String, op: Int, fields: List<String>) {
+        Opt.put("w${w}_content", fields.joinToString(","))
+        Opt.put("w${w}_bg", bg); Opt.put("w${w}_kryti", op)
+    }
     fun forget(w: Int) = Opt.keys("w${w}_").forEach { Opt.put(it, null) }
 }
 
@@ -69,7 +73,7 @@ object Widgets {
     fun palette(): Pal = PALETTES.firstOrNull { it.key == Opt.str("motiv", "dark") } ?: PALETTES[if ((App.ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_NO) 1 else 0]
     fun look(bg: String, op: Int, p: Pal = palette()) = Look(bg, op, p.accent.toArgb(), p.accent2.toArgb(), p.dark)
     fun data(now: Long = System.currentTimeMillis()): WData { Data.rollover(now); return WData(Data.snap, Data.digi, Opt.goals, now, Focus.until) }
-    fun paint(kind: String, p: Pen, l: Look, d: WData, pal: Pal = palette()) { Draw.back(p, l, intArrayOf(pal.surface.toArgb(), pal.side.toArgb())); Draw.paint(kind, p, l, d) }
+    fun paint(kind: String, p: Pen, l: Look, d: WData, pal: Pal = palette(), fields: List<String> = WidgetContent.defaults(kind)) { Draw.back(p, l, intArrayOf(pal.surface.toArgb(), pal.side.toArgb())); Draw.paint(kind, p, l, d, fields) }
 
     suspend fun draw(ids: List<Int> = all()) = drawing.withLock {
         val m = man
@@ -107,13 +111,14 @@ object Widgets {
 
     suspend fun views(kind: Kind, w: Int, a: Float, b: Float, d: WData, q: Float = 1f): RemoteViews = withContext(Dispatchers.Default) {
         val l = look(WidgetPrefs.bg(w), WidgetPrefs.opacity(w)); val pal = palette()
+        val fields = WidgetContent.decode(kind.id, WidgetPrefs.content(w))
         val v = sizes(a, b); val one = v.size == 1
         // podklad mají všechny velikosti společný, do limitu paměti se počítá jen jednou
         val back = pen(a, b, if (one) density(a, b, .4f * q) else minOf(1.5f, density(a, b, .1f * q))) { Draw.back(it, l, intArrayOf(pal.surface.toArgb(), pal.side.toArgb())) }
         fun make(x: Float, y: Float): RemoteViews = RemoteViews(App.ctx.packageName, R.layout.widget).apply {
             setImageViewBitmap(R.id.w_podklad, back)
-            setImageViewBitmap(R.id.w_img, pen(x, y, density(x, y, (if (one) .5f else .17f) * q)) { Draw.paint(kind.id, it, l, d) })
-            setContentDescription(R.id.w_img, kind.name + ". " + speak(kind.id, d))
+            setImageViewBitmap(R.id.w_img, pen(x, y, density(x, y, (if (one) .5f else .17f) * q)) { Draw.paint(kind.id, it, l, d, fields) })
+            setContentDescription(R.id.w_img, kind.name + ". " + (Draw.summary(kind.id, d, fields) ?: speak(kind.id, d)))
             setOnClickPendingIntent(R.id.w_img, open(kind.tab))
             val load = kind.w == 4 && kind.h >= 2
             setViewVisibility(R.id.w_obnovit, if (load) View.VISIBLE else View.GONE)

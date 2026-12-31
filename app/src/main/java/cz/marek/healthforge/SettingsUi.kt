@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
@@ -29,10 +30,10 @@ import kotlinx.coroutines.launch
 
 /** Živý náhled widgetu se skutečnými údaji. */
 @Composable
-fun Preview(k: Kind, bg: String, op: Int) {
+fun Preview(k: Kind, bg: String, op: Int, fields: List<String> = WidgetContent.defaults(k.id)) {
     val pal = resolvePal(Opt.str("motiv", "dark")); val d = WData(Data.snap, Data.digi, Opt.goals, System.currentTimeMillis(), Focus.until)
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF1B2A6B), Color(0xFF1E7F8C)))).padding(14.dp), contentAlignment = Alignment.Center) {
-        Painted((if (k.w == 2) Modifier.width(150.dp) else Modifier.fillMaxWidth()).height((when (k.h) { 1 -> 62; 2 -> 150; 3 -> 215; else -> 290 }).dp), "Náhled: ${k.name}") { p -> Widgets.paint(k.id, p, Widgets.look(bg, op, pal), d, pal) }
+        Painted((if (k.w == 2) Modifier.width(150.dp) else Modifier.fillMaxWidth()).height((when (k.h) { 1 -> 62; 2 -> 150; 3 -> 215; else -> 290 }).dp), "Náhled: ${k.name}") { p -> Widgets.paint(k.id, p, Widgets.look(bg, op, pal), d, pal, fields) }
         if (k.act.isNotEmpty()) Box(Modifier.align(Alignment.BottomEnd).then(if (k.w == 2) Modifier.offset(x = (-70).dp) else Modifier))
     }
 }
@@ -43,8 +44,28 @@ fun WidgetsTab() {
     val bg = Opt.str("widget:bg", "tmavy"); val op = Opt.int("widget:kryti", 100)
     fun pin(k: Kind) { val ok = man?.isRequestPinAppWidgetSupported == true && runCatching { man.requestPinAppWidget(ComponentName(c, CLASSES.getValue(k.id)), null, null) }.getOrDefault(false); if (!ok) Msg.show("Tahle plocha přidání z aplikace neumí. Podržte prst na ploše a vyberte Widgety.") }
     LazyVerticalGrid(GridCells.Fixed(if (wide()) 4 else 2), contentPadding = PaddingValues(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { Card("${Draw.KINDS.size} widgetů", Icons.Default.Widgets) { Note("Klepnutím přidáte na plochu. Vzhled platí pro nové widgety, každý jde upravit i zvlášť podržením na ploše."); Chips(Draw.BGS, bg) { Opt.put("widget:bg", it); App.scope.launch { Widgets.draw() } }
+        item(span = { GridItemSpan(maxLineSpan) }) { Card("${Draw.KINDS.size} widgetů", Icons.Default.Widgets) { Note("Klepnutím přidáte na plochu. Vzhled platí pro nové widgety, obsah každého upravíte zde nebo podržením na ploše."); Chips(Draw.BGS, bg) { Opt.put("widget:bg", it); App.scope.launch { Widgets.draw() } }
             Text("Krytí $op %", fontSize = 14.sp); Slider(op.toFloat(), { Opt.put("widget:kryti", it.toInt()) }, valueRange = 10f..100f, onValueChangeFinished = { App.scope.launch { Widgets.draw() } }) } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            var installed by remember { mutableStateOf(emptyList<Pair<Kind, Int>>()) }
+            DisposableEffect(c) {
+                val lifecycle = (c as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+                fun refresh() { installed = Draw.KINDS.flatMap { k -> Widgets.ids(k).map { k to it } } }
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) refresh()
+                }
+                refresh()
+                lifecycle?.addObserver(observer)
+                onDispose { lifecycle?.removeObserver(observer) }
+            }
+            if (installed.isNotEmpty()) Card("Na ploše", Icons.Default.Widgets) {
+                installed.forEach { (k, w) ->
+                    TextButton(onClick = {
+                        c.startActivity(Intent(c, WidgetConfig::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, w))
+                    }) { Text("Upravit ${k.name} · #$w") }
+                }
+            }
+        }
         for ((g, n) in listOf("zdravi" to "Zdraví", "displej" to "Digitální rovnováha")) {
             item(span = { GridItemSpan(maxLineSpan) }) { Text(n, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
             // malé vedle sebe, široké přes celou šířku
@@ -92,6 +113,30 @@ fun SettingsScreen() = Sub("Nastavení") {
     Note("HealthForge ${BuildConfig.VERSION_NAME} · Marek Chromý · GPL-3.0. Údaje jsou orientační, aplikace není zdravotnický prostředek.")
 }
 
+@Composable
+private fun ContentEditor(id: String, fields: List<String>, change: (List<String>) -> Unit) {
+    Text("Zobrazené údaje", fontWeight = FontWeight.SemiBold)
+    if (fields.size > 2) Note("Pole se počítají zleva doprava, po řádcích. Výběrem obsazeného údaje prohodíte pozice.")
+    WidgetContent.slots(id).forEachIndexed { index, slot ->
+        var expanded by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(slot.label + " · " + WidgetContent.names.getValue(fields[index]), Modifier.weight(1f))
+                Icon(Icons.Default.ArrowDropDown, "Vybrat")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                slot.choices.forEach { key ->
+                    DropdownMenuItem(text = { Text(WidgetContent.names.getValue(key)) }, onClick = {
+                        change(WidgetContent.choose(id, fields, index, key))
+                        expanded = false
+                    })
+                }
+            }
+        }
+    }
+    TextButton(onClick = { change(WidgetContent.defaults(id)) }) { Text("Obnovit výchozí údaje") }
+}
+
 class WidgetConfig : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -101,14 +146,17 @@ class WidgetConfig : ComponentActivity() {
         val kind = Draw.KINDS.firstOrNull { CLASSES.getValue(it.id).name == cls } ?: return finish()
         enableEdgeToEdge(); Perm.look()
         setContent { ForgeTheme(Opt.str("motiv", "dark")) {
-            var bg by remember { mutableStateOf(WidgetPrefs.bg(w)) }; var op by remember { mutableFloatStateOf(WidgetPrefs.opacity(w).toFloat()) }; val dark = isDark(Opt.str("motiv", "dark"))
+            var bg by rememberSaveable { mutableStateOf(WidgetPrefs.bg(w)) }; var op by rememberSaveable { mutableFloatStateOf(WidgetPrefs.opacity(w).toFloat()) }; val dark = isDark(Opt.str("motiv", "dark"))
+            var raw by rememberSaveable(w) { mutableStateOf(WidgetPrefs.content(w)) }
+            val fields = WidgetContent.decode(kind.id, raw)
             DisposableEffect(dark) { bars(dark); onDispose {} }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.safeDrawingPadding()) { Page {
-                Text(kind.name, fontWeight = FontWeight.Bold, fontSize = 22.sp); Preview(kind, bg, op.toInt())
+                Text(kind.name, fontWeight = FontWeight.Bold, fontSize = 22.sp); Preview(kind, bg, op.toInt(), fields)
+                ContentEditor(kind.id, fields) { raw = it.joinToString(",") }
                 Text("Podklad", fontWeight = FontWeight.SemiBold); Chips(Draw.BGS, bg) { bg = it }
                 Text("Krytí ${op.toInt()} %", fontWeight = FontWeight.SemiBold); Slider(op, { op = it }, valueRange = 10f..100f)
                 if (!Perm.free) { Note("Aby widget ukazoval čerstvá čísla, povolte běh na pozadí bez omezení.", Bad); OutlinedButton(onClick = { go(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true) }) { Text("Povolit běh na pozadí") } }
-                Button(onClick = { WidgetPrefs.set(w, bg, op.toInt()); App.scope.launch { Widgets.draw(listOf(w)); Widgets.wake(); Data.refresh() }; setResult(Activity.RESULT_OK, back); finish() }, Modifier.fillMaxWidth()) { Text("Uložit") }
+                Button(onClick = { WidgetPrefs.set(w, bg, op.toInt(), fields); App.scope.launch { Widgets.draw(listOf(w)); Widgets.wake(); Data.refresh() }; setResult(Activity.RESULT_OK, back); finish() }, Modifier.fillMaxWidth()) { Text("Uložit") }
             } } }
         } }
     }
