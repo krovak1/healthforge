@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+dist/
+local.properties
+.idea/
+.kotlin/
+*.iml
+# podpisový klíč sem nepatří
+*.keystore
+*.jks
+heslo.txt
+klic/

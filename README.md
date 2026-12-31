@@ -1,0 +1,39 @@
+# HealthForge
+
+Zdraví a digitální rovnováha pro Android 8 a novější, 26 widgetů a propojení s Health Connect. Vzhled a motivy jako [NewsForge](https://github.com/krovak1/newsforge). Aplikace nemá povolení k internetu, údaje zůstávají v telefonu.
+
+![Obrazovky](docs/obrazovky.png)
+
+- **Domů:** kruhy dne (kroky, svižný pohyb, aktivní hodiny), tep, spánek, voda, displej, kyslík, váha, návyky a nejlepší výkony za měsíc.
+- **Zdraví:** tep, spánek s fázemi, kyslík, kroky, voda, váha a BMI, tlak, variabilita tepu. Vodu, váhu, tlak a tep zapíšete ručně.
+- **Digitální rovnováha:** čas u displeje, odemčení, aplikace, denní limity, soustředění, večerka s režimem Nerušit, přestávky a klidný dech.
+- **Cvičení:** deset druhů, venku trasa z GPS, tempo, převýšení a hlášení kilometrů hlasem.
+
+## Widgety
+
+![Widgety](docs/widgety-tmavy.png)
+![Jako aplikace, motiv Mušle](docs/widgety-motiv.png)
+
+Pět podkladů, nastavitelné krytí, všechny jdou roztáhnout. Voda má tlačítko na přidání sklenice, Soustředění na zapnutí. Údaje na obrázcích jsou smyšlené.
+
+## Odkud jsou údaje
+
+- **Health Connect** čte, co do něj zapisují hodinky a ostatní aplikace, a dostává zpátky vodu, váhu, tlak, tep a cvičení z HealthForge.
+- **Čidlo telefonu** počítá kroky i bez hodinek. Když je mají oba, platí vyšší číslo, nikdy součet.
+- **Bez hodinek** se spánek odhadne podle zhasnutého displeje a je označený jako odhad.
+
+## Běh na pozadí
+
+1. Služba s trvalým oznámením obnoví widgety při rozsvícení displeje a pak každé 3 minuty. Jde vypnout.
+2. Widgety si samy drží budík zhruba po 10 minutách. Telefon kvůli němu nevstává, dožene ho při probuzení.
+3. WorkManager obnovuje každých 15 minut a systém budí widgety každých 30 minut.
+
+Po restartu telefonu a po aktualizaci se všechno spustí samo. V aplikaci povolte běh bez omezení baterie a v Health Connect přístup na pozadí.
+
+## Sestavení
+
+`scripts/build-apk.sh release` nebo `scripts\build-apk.bat release`. Testy: `./gradlew testDebugUnitTest`, obrázky uloží `-Pobrazky=/cesta`. Po přidání widgetu do `Draw.KINDS` spusťte `scripts/generuj.py`.
+
+**Podpisový klíč** leží ve složce `klic` vedle projektu, nikdy v repozitáři. Bez něj Android nedovolí aktualizaci. `vse.sh` (`vse.bat`) ho uloží do tajných proměnných repozitáře, nahraje změny a vydá novou verzi.
+
+Ikony [Material Icons](https://fonts.google.com/icons) (Apache 2.0). Údaje jsou orientační, aplikace není zdravotnický prostředek. Licence GPL-3.0. Marek Chromý.

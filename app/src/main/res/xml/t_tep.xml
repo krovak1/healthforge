@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
+    android:minWidth="110dp" android:minHeight="110dp" android:minResizeWidth="110dp" android:minResizeHeight="110dp"
+    android:targetCellWidth="2" android:targetCellHeight="2" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget" android:previewImage="@drawable/nahled_t_tep" android:description="@string/t_tep_popis"
+    android:configure="cz.marek.healthforge.WidgetConfig" android:widgetFeatures="reconfigurable|configuration_optional" android:updatePeriodMillis="1800000" tools:targetApi="31" />

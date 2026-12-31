@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31" android:id="@android:id/background" android:background="@drawable/w_tvar" android:clipToOutline="true" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/w_podklad" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/w_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:contentDescription="@string/app_name" />
+    <ImageView android:id="@+id/w_obnovit" android:layout_width="44dp" android:layout_height="40dp" android:layout_gravity="top|end" android:paddingStart="13dp" android:paddingTop="11dp" android:paddingEnd="13dp" android:paddingBottom="11dp" android:scaleType="fitCenter" android:src="@drawable/w_obnovit" android:contentDescription="Obnovit" android:visibility="gone" />
+    <ImageView android:id="@+id/w_tlacitko" android:layout_width="52dp" android:layout_height="52dp" android:layout_gravity="bottom|end" android:layout_marginEnd="6dp" android:layout_marginBottom="4dp" android:padding="15dp" android:scaleType="fitCenter" android:background="@drawable/w_kolo" android:visibility="gone" android:contentDescription="Tlačítko" />
+</FrameLayout>
