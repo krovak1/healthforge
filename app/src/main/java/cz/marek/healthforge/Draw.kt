@@ -259,21 +259,23 @@ object Draw {
 
     private fun cells(id: String, d: WData, fields: List<String>): List<Quad> {
         val tile = id == "m_zdravi" || id == "o_vse"
-        val keys = if (tile) fields.drop(3) else fields
-        val auto = id == "d_radek" && fields == WidgetContent.defaults(id) && d.d.apps.isEmpty()
+        val keys = if (tile) fields.drop(3) else WidgetContent.mainFields(id, fields)
+        val auto = id == "d_radek" && keys == WidgetContent.mainFields(id, WidgetContent.defaults(id)) && d.d.apps.isEmpty()
         return (if (auto) keys.dropLast(1) else keys).map { metric(it, d, tile) }
     }
 
     fun summary(id: String, d: WData, fields: List<String>): String? {
         val keys = when (id) {
-            "z_radek", "d_radek", "m_zdravi", "o_vse", "z_kruhy", "z_prehled", "z_mini" -> fields
+            "z_radek", "d_radek" -> WidgetContent.mainFields(id, fields)
+            "z_graf" -> listOf("steps")
+            "m_zdravi", "o_vse", "z_kruhy", "z_prehled", "z_mini" -> fields
             "n_navyky" -> return habits(d, fields).joinToString { it.name + if (it.ok) " splněno" else " nesplněno" }
             "c_cviceni" -> return d.s.workouts.firstOrNull()?.let { Core.sport(it.type).name } ?: "Bez cvičení"
             "d_odemceni" -> listOf("unlocks")
             "d_hodiny", "d_cas", "d_tyden", "d_aplikace" -> listOf("screen")
             else -> return null
         }
-        return keys.joinToString { key -> metric(key, d, true).let { "${it.n} ${it.v}" } }
+        return (keys + WidgetContent.ringFields(id, fields)).distinct().joinToString { key -> metric(key, d, true).let { "${it.n} ${it.v}" } }
     }
 
     private fun habits(d: WData, fields: List<String>): List<Core.Habit> {
@@ -288,6 +290,14 @@ object Draw {
         val today = Core.day(d.now); val night = s.night(d.now)
         val foot = h - 13
         val noUse = !u.allowed
+        fun dailyRings(left: Float, top: Float, height: Float, limit: Float): Float {
+            val keys = WidgetContent.ringFields(id, fields)
+            if (keys.isEmpty()) return 0f
+            val radius = min(height / 2 - 3, limit)
+            if (radius < 12f) return 0f
+            rings(p, l, d, left + radius, top + height / 2, radius, keys)
+            return 2 * radius + 8
+        }
         fun extra() = when (detail) {
             "hide" -> ""
             "label" -> "displej"
@@ -334,7 +344,8 @@ object Draw {
                 val scr = id == "d_hodiny"; val v = if (scr) u.hours else s.hours; val hr = Core.hour(d.now)
                 head(p, l, if (scr) I_PHONE else I_WALK, if (scr) SCREEN else STEPS, if (scr) "Dnes u displeje" else "Kroky dnes", extra(), gap = REF)
                 big(p, l, if (scr) (if (noUse) "–" else Core.hm(u.min)) else Core.n(s.steps), if (scr) "" else "kroků", x, 54f, 25f, iw)
-                if (noUse && scr) none(p, l, "Povolte v aplikaci přístup k údajům o používání.", x, 78f, iw) else bars(p, l, v.map { it.toFloat() }, x, 63f, iw, h - 63 - 9, if (scr) SCREEN else STEPS, { it == hr }, 0f, ::hourLabel)
+                val offset = dailyRings(x, 58f, h - 63, iw * .15f)
+                if (noUse && scr) none(p, l, "Povolte v aplikaci přístup k údajům o používání.", x + offset, 78f, iw - offset) else bars(p, l, v.map { it.toFloat() }, x + offset, 63f, iw - offset, h - 63 - 9, if (scr) SCREEN else STEPS, { it == hr }, 0f, ::hourLabel)
             }
             "z_tyden", "d_tyden", "s_tyden" -> {
                 val v = when (id) { "z_tyden" -> week(s.days, today); "d_tyden" -> week(u.days, today); else -> week(s.nights.map { D(it.day, it.min.toDouble()) }, today) }
@@ -353,8 +364,9 @@ object Draw {
             }
             "z_radek", "d_radek" -> {
                 val c = cells(id, d, fields)
-                val cw = (w - 16) / c.size
-                c.forEachIndexed { i, q -> cell(p, l, q.ic, q.c, q.v, q.n, 8 + i * cw, 0f, cw, h, false); if (i > 0) p.line(8 + i * cw, h * .28f, 8 + i * cw, h * .72f, 1f, l.hair) }
+                val offset = dailyRings(8f, 0f, h, min(29f, w * .09f))
+                val cw = (w - 16 - offset) / c.size
+                c.forEachIndexed { i, q -> cell(p, l, q.ic, q.c, q.v, q.n, 8 + offset + i * cw, 0f, cw, h, false); if (i > 0) p.line(8 + offset + i * cw, h * .28f, 8 + offset + i * cw, h * .72f, 1f, l.hair) }
             }
             "z_mini" -> {
                 val item = goal(detail, d); val v = item.q.v; val z = fit(p, v, w - 56, min(24f, h * .42f)); val a = (w - 30 - p.measure(v, z, true)) / 2

@@ -71,6 +71,7 @@ private fun MainPane() {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.ic_fg), null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(accentBrush()).scale(1.35f))
         Text("HealthForge", fontWeight = FontWeight.Bold, fontSize = 19.sp, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        EditDashboard(Nav.tab)
         IconButton(onClick = { scope.launch { Data.refresh(true); Msg.show("Obnoveno v ${Core.clock(System.currentTimeMillis())}.") } }, enabled = !Data.busy) { Icon(Icons.Default.Refresh, "Obnovit", tint = Dim) }
         IconButton(onClick = { Nav.settings = true }) { Icon(Icons.Default.Settings, "Nastavení", tint = Dim) }
     }

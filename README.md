@@ -9,6 +9,10 @@ Zdraví a digitální rovnováha pro Android 8 a novější, 26 widgetů a propo
 - **Digitální rovnováha:** čas u displeje, odemčení, aplikace, denní limity, soustředění, večerka s režimem Nerušit, přestávky a klidný dech.
 - **Cvičení:** deset druhů, venku trasa z GPS, tempo, převýšení a hlášení kilometrů hlasem.
 
+## Uspořádání karet
+
+Na obrazovkách **Domů**, **Zdraví** a **Digitální rovnováha** klepněte nahoře na ikonu posuvníků. Zaškrtnutím vyberete karty, šipkami upravíte jejich pořadí. Každá obrazovka má vlastní nastavení a možnost obnovit výchozí rozložení.
+
 ## Widgety
 
 ![Widgety](docs/widgety-tmavy.png)
@@ -19,6 +23,8 @@ Pět podkladů, nastavitelné krytí, všechny jdou roztáhnout. Voda má tlač�
 V aplikaci otevřete **Widgety → Na ploše → Upravit** nebo podržte widget na ploše a zvolte úpravy. V části **Zobrazené údaje** vyberte obsah a klepněte na **Uložit**. Každá kopie má vlastní nastavení. Tlačítko **Obnovit výchozí údaje** ponechá podklad a krytí beze změny.
 
 U řádků a dlaždic vybíráte jednotlivá pole, u kruhů cíle od vnějšího po vnitřní. U specializovaných widgetů můžete například zvolit týdenní maximum místo průměru nebo zbývající množství vody místo cíle. Dostupnost údajů závisí na měření a oprávněních.
+
+Ve widgetech **Zdraví řádek**, **Displej řádek**, **Kroky po hodinách** a **Displej po hodinách** můžete v nabídce **Denní cíle** zapnout tři kruhy. Pro každý kruh vyberte jiný cíl z kroků, pohybu, aktivních hodin, vody a spánku. U velmi nízkého grafu widget zvětšete na výšku, aby se kruhy vešly.
 
 ## Odkud jsou údaje
 

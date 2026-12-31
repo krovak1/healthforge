@@ -19,17 +19,41 @@ fun HealthTab() = Page {
     @Composable fun M(k: String, v: String, note: String, plus: String = "", h: Int = 46, art: ((Pen) -> Unit)? = null) { val (n, ic, c) = METRIC.getValue(k)
         Card(n, ic, c, { Nav.detail = k }, v) { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Note(note) }; if (plus.isNotEmpty()) OutlinedButton(onClick = { if (k == "water") Data.add("voda", Opt.int("sklenice", 250).toDouble()) else add = k }) { Text(plus) } }; if (art != null) Painted(Modifier.fillMaxWidth().height(h.dp), f = art) } }
     val a = Core.startOf(now)
-    M("hr", s.hr?.let { "${it.v.toInt()} /min" } ?: "–", if (s.hrMax > 0) "Dnes ${s.hrMin} až ${s.hrMax}" + (if (s.rest > 0) ", klidový ${s.rest}" else "") else s.hr?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Tep dodají hodinky přes Health Connect, nebo ho zapište.", "Zapsat", art = if (s.hrDay.isEmpty()) null else { p -> Draw.curve(p, l, s.hrDay, a, now, 0f, 4f, p.w - 4, p.h - 6, Draw.HEART, 40 * 60_000L) })
     val n = s.night(now)
-    M("sleep", n?.let { Core.hm(it.min) } ?: "–", n?.let { "${Core.clock(it.from)}–${Core.clock(it.to)}, ${Core.scoreText(Core.sleepScore(it, g.sleep))}" + if (it.est) ". Odhad podle zhasnutého displeje." else "" } ?: "Poslední noc zatím nemám.", art = if (n == null || n.segs.isEmpty()) null else { p -> Draw.phases(p, l, n, 0f, 2f, p.w, p.h - 4) })
-    M("ox", s.ox?.let { "${Math.round(it.v)} %" } ?: "–", s.ox?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Kyslík dodají hodinky přes Health Connect.", art = if (s.oxs.size < 2) null else { p -> Draw.curve(p, l, s.oxs, s.oxs.first().t, s.oxs.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.OX) })
-    M("steps", Core.n(s.steps), (if (s.mEst) "≈ " else "") + "${Core.km(s.m)} km, " + (if (s.kcalEst) "≈ " else "") + "${s.kcal} kcal pohybem" + if (s.floors > 0) ", ${Core.plural(s.floors, "patro", "patra", "pater")}" else "") { p -> Draw.bars(p, l, s.hours.map { it.toFloat() }, 0f, 0f, p.w, p.h + 13, Draw.STEPS, { it == Core.hour(now) }) { "" } }
-    M("water", "${Core.d1(s.water / 1000.0)} l", "Cíl ${Core.d1(g.water / 1000.0)} l", "+ ${Opt.int("sklenice", 250)} ml")
-    M("weight", s.weight?.let { "${Core.d1(it.v)} kg" } ?: "–", s.bmi?.let { "BMI ${Core.d1(it)}" } ?: if (s.weight == null) "Zatím bez záznamu." else "Výšku pro BMI doplníte v Nastavení.", "Zapsat", art = if (s.weights.size < 2) null else { p -> Draw.curve(p, l, s.weights, s.weights.first().t, s.weights.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.WEIGHT) })
-    M("bp", s.bp?.let { "${it.v.toInt()}/${it.v2.toInt()}" } ?: "–", s.bp?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Zapište hodnoty z tlakoměru.", "Zapsat")
-    M("hrv", s.hrv?.let { "${Math.round(it.v)} ms" } ?: "–", if (s.hrv == null) "Dodají ji některé hodinky přes Health Connect." else "Průměr za den. Sledujte hlavně svůj dlouhodobý vývoj.", art = if (s.hrvs.size < 2) null else { p -> Draw.curve(p, l, s.hrvs, s.hrvs.first().t, s.hrvs.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.MOVE) })
-    val rest = listOfNotNull(s.temp?.let { Core.d1(it.v) + " °C" to "tělesná teplota" }, s.breath?.let { Core.d1(it.v) + " /min" to "dýchání" }, s.vo2?.let { Core.d1(it.v) to "VO₂ max" })
-    if (rest.isNotEmpty()) Card("Další měření", Icons.Default.Biotech) { Stats(*rest.toTypedArray()) }
+    for (id in Dashboard.visible("health")) key(id) {
+        when (id) {
+            "hr" -> {
+                M("hr", s.hr?.let { "${it.v.toInt()} /min" } ?: "–", if (s.hrMax > 0) "Dnes ${s.hrMin} až ${s.hrMax}" + (if (s.rest > 0) ", klidový ${s.rest}" else "") else s.hr?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Tep dodají hodinky přes Health Connect, nebo ho zapište.", "Zapsat", art = if (s.hrDay.isEmpty()) null else { p -> Draw.curve(p, l, s.hrDay, a, now, 0f, 4f, p.w - 4, p.h - 6, Draw.HEART, 40 * 60_000L) })
+            }
+            "sleep" -> {
+                M("sleep", n?.let { Core.hm(it.min) } ?: "–", n?.let { "${Core.clock(it.from)}–${Core.clock(it.to)}, ${Core.scoreText(Core.sleepScore(it, g.sleep))}" + if (it.est) ". Odhad podle zhasnutého displeje." else "" } ?: "Poslední noc zatím nemám.", art = if (n == null || n.segs.isEmpty()) null else { p -> Draw.phases(p, l, n, 0f, 2f, p.w, p.h - 4) })
+            }
+            "ox" -> {
+                M("ox", s.ox?.let { "${Math.round(it.v)} %" } ?: "–", s.ox?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Kyslík dodají hodinky přes Health Connect.", art = if (s.oxs.size < 2) null else { p -> Draw.curve(p, l, s.oxs, s.oxs.first().t, s.oxs.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.OX) })
+            }
+            "steps" -> {
+                M("steps", Core.n(s.steps), (if (s.mEst) "≈ " else "") + "${Core.km(s.m)} km, " + (if (s.kcalEst) "≈ " else "") + "${s.kcal} kcal pohybem" + if (s.floors > 0) ", ${Core.plural(s.floors, "patro", "patra", "pater")}" else "") { p -> Draw.bars(p, l, s.hours.map { it.toFloat() }, 0f, 0f, p.w, p.h + 13, Draw.STEPS, { it == Core.hour(now) }) { "" } }
+            }
+            "water" -> {
+                M("water", "${Core.d1(s.water / 1000.0)} l", "Cíl ${Core.d1(g.water / 1000.0)} l", "+ ${Opt.int("sklenice", 250)} ml")
+            }
+            "weight" -> {
+                M("weight", s.weight?.let { "${Core.d1(it.v)} kg" } ?: "–", s.bmi?.let { "BMI ${Core.d1(it)}" } ?: if (s.weight == null) "Zatím bez záznamu." else "Výšku pro BMI doplníte v Nastavení.", "Zapsat", art = if (s.weights.size < 2) null else { p -> Draw.curve(p, l, s.weights, s.weights.first().t, s.weights.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.WEIGHT) })
+            }
+            "bp" -> {
+                M("bp", s.bp?.let { "${it.v.toInt()}/${it.v2.toInt()}" } ?: "–", s.bp?.let { "Naposledy " + Core.ago(it.t, now) } ?: "Zapište hodnoty z tlakoměru.", "Zapsat")
+            }
+            "hrv" -> {
+                M("hrv", s.hrv?.let { "${Math.round(it.v)} ms" } ?: "–", if (s.hrv == null) "Dodají ji některé hodinky přes Health Connect." else "Průměr za den. Sledujte hlavně svůj dlouhodobý vývoj.", art = if (s.hrvs.size < 2) null else { p -> Draw.curve(p, l, s.hrvs, s.hrvs.first().t, s.hrvs.last().t, 0f, 4f, p.w - 4, p.h - 6, Draw.MOVE) })
+            }
+            "other" -> {
+                val rest = listOfNotNull(s.temp?.let { Core.d1(it.v) + " °C" to "tělesná teplota" }, s.breath?.let { Core.d1(it.v) + " /min" to "dýchání" }, s.vo2?.let { Core.d1(it.v) to "VO₂ max" })
+                if (rest.isNotEmpty()) Card("Další měření", Icons.Default.Biotech) { Stats(*rest.toTypedArray()) }
+            }
+            else -> Unit
+        }
+        Unit
+    }
     Note("Údaje jsou orientační a nenahrazují lékaře.")
     if (add.isNotEmpty()) AddDialog(add) { add = "" }
 }

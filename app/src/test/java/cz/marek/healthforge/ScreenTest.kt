@@ -67,10 +67,39 @@ class ScreenTest {
         }
     }
 
+    @Test fun rozlozeniKaret() {
+        for ((tab, ids) in Dashboard.layouts) {
+            assertEquals(ids, Dashboard.decode(tab, ""))
+            assertTrue(ids.all { Dashboard.label(tab, it).isNotBlank() })
+            val custom = ids.reversed().mapIndexed { i, id -> if (i == 1) "-$id" else id }
+            assertEquals(custom, Dashboard.decode(tab, custom.joinToString(",") + ",unknown," + ids.first()))
+            assertEquals(ids, Dashboard.decode(tab, ids.joinToString(",") { "-$it" }))
+        }
+    }
+
+    @Test fun volitelneKruhy() {
+        val old = listOf("hr", "steps", "weight", "ox")
+        val keys = WidgetContent.decode("z_radek", old.joinToString(","))
+        assertEquals(old, WidgetContent.mainFields("z_radek", keys))
+        assertTrue(WidgetContent.ringFields("z_radek", keys).isEmpty())
+        for (id in listOf("z_radek", "d_radek", "z_graf", "d_hodiny")) {
+            val defaults = WidgetContent.defaults(id)
+            val enabled = WidgetContent.choose(id, defaults, defaults.size - 4, "ringsOn")
+            val custom = WidgetContent.choose(id, enabled, enabled.lastIndex, "water")
+            assertEquals(listOf("steps", "active", "water"), WidgetContent.ringFields(id, custom))
+            assertEquals(custom, WidgetContent.decode(id, custom.joinToString(",")))
+            val d = WData(sample(now), sampleDigi(now), Goals(), now)
+            fun image(keys: List<String>) = BitmapPen(320f, if (id.endsWith("radek")) 62f else 150f, 1f).also {
+                Draw.paint(id, it, Look(), d, keys)
+            }.bitmap!!
+            assertFalse(image(defaults).sameAs(image(custom)))
+        }
+    }
+
     @Test fun nezavisleKopie() {
         val original = WidgetContent.defaults("z_radek")
         val swapped = WidgetContent.choose("z_radek", original, 0, "hr")
-        assertEquals(listOf("hr", "steps", "sleep", "water"), swapped)
+        assertEquals(listOf("hr", "steps", "sleep", "water"), WidgetContent.mainFields("z_radek", swapped))
         assertEquals(original, WidgetContent.decode("z_radek", "hr,hr,sleep,water"))
         WidgetPrefs.set(801, "tmavy", 80, swapped)
         WidgetPrefs.set(802, "svetly", 100, original)

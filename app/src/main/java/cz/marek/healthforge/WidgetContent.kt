@@ -4,6 +4,7 @@ package cz.marek.healthforge
 object WidgetContent {
     data class Slot(val label: String, val initial: String, val choices: List<String>)
     val names = mapOf(
+        "plain" to "Bez kruhů", "ringsOn" to "Zobrazit tři kruhy",
         "steps" to "Kroky", "active" to "Minuty pohybu", "stand" to "Aktivní hodiny",
         "water" to "Voda", "sleep" to "Spánek", "hr" to "Tep", "ox" to "Kyslík v krvi",
         "weight" to "Váha", "kcal" to "Kalorie pohybem", "km" to "Vzdálenost",
@@ -51,11 +52,21 @@ object WidgetContent {
         "c_cviceni" to group((1..4).map { "Pole $it" }, listOf("duration","km","pace","kcal"), listOf("duration","km","pace","kcal","up","hide"))
     ) + listOf("z_tyden","d_tyden","s_tyden").associateWith { single("V záhlaví", "avg", "max", "today", "hide") }
 
-    fun slots(id: String) = layouts[id].orEmpty()
+    private val optional = setOf("z_radek", "d_radek", "z_graf", "d_hodiny")
+    private val extra = single("Denní cíle", "plain", "ringsOn") + rings
+    fun slots(id: String) = layouts[id].orEmpty() + if (id in optional) extra else emptyList()
+    fun mainFields(id: String, keys: List<String>) = if (id in optional) keys.dropLast(extra.size) else keys
+    fun ringFields(id: String, keys: List<String>) =
+        if (id in optional && keys.getOrNull(keys.size - extra.size) == "ringsOn") keys.takeLast(3) else emptyList()
+    fun showSlot(id: String, keys: List<String>, index: Int) =
+        id !in optional || index < keys.size - 3 || ringFields(id, keys).isNotEmpty()
     fun defaults(id: String) = slots(id).map { it.initial }
     fun decode(id: String, raw: String): List<String> {
         val fields = slots(id)
-        val keys = raw.split(',')
+        val stored = raw.split(',')
+        // Verze 1.1 ukládala jen hodnoty bez volitelných kruhů.
+        val keys = if (id in optional && stored.size == fields.size - extra.size)
+            stored + extra.map { it.initial } else stored
         if (fields.size != keys.size || fields.indices.any { keys[it] !in fields[it].choices }) return defaults(id)
         val used = mutableSetOf<Pair<List<String>, String>>()
         for (i in fields.indices) if (keys[i] != "hide" && !used.add(fields[i].choices to keys[i])) return defaults(id)

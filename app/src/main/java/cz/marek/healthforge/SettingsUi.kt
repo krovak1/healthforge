@@ -116,8 +116,9 @@ fun SettingsScreen() = Sub("Nastavení") {
 @Composable
 private fun ContentEditor(id: String, fields: List<String>, change: (List<String>) -> Unit) {
     Text("Zobrazené údaje", fontWeight = FontWeight.SemiBold)
-    if (fields.size > 2) Note("Pole se počítají zleva doprava, po řádcích. Výběrem obsazeného údaje prohodíte pozice.")
+    if (WidgetContent.mainFields(id, fields).size > 2) Note("Pole se počítají zleva doprava, po řádcích. Výběrem obsazeného údaje prohodíte pozice.")
     WidgetContent.slots(id).forEachIndexed { index, slot ->
+        if (!WidgetContent.showSlot(id, fields, index)) return@forEachIndexed
         var expanded by remember { mutableStateOf(false) }
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
