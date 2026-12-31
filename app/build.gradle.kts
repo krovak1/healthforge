@@ -12,8 +12,8 @@ android {
         applicationId = "cz.marek.healthforge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // Vlastní klíč z proměnných prostředí nebo ze složky klic vedle projektu (viz README), jinak ladicí klíč stroje.
